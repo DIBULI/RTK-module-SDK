@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.dll -text
+*.lib -text
+*.dylib -text
+*.so* -text
