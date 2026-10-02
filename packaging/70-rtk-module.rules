@@ -1,0 +1,5 @@
+# Hand-selected internal-test identity. Match exact products, not all ST devices.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="2223", ATTR{manufacturer}=="Prism development", ATTR{product}=="STM32 RTK Module", TAG+="uaccess", GROUP="plugdev", MODE="0660"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="2223", ATTR{manufacturer}=="Prism development", ATTR{product}=="STM32 RTK Module-update", TAG+="uaccess", GROUP="plugdev", MODE="0660"
+# Legacy application/bootloader access; SDK also checks exact product and descriptors.
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0001", ATTR{manufacturer}=="Prism development", TAG+="uaccess", GROUP="plugdev", MODE="0660"

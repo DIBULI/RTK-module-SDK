@@ -2,7 +2,7 @@ import ctypes as C
 from typing import List
 from . import _native
 from .types import (Component, CorsConfig, DeviceInfo, Error, ErrorCode, Event,
-                    GnssInit, PublicCorsConfig, Status, Version)
+                    CommunicationStatus, GnssInit, GnssVersion, PositioningStatus, PublicCorsConfig, Status, Version)
 
 
 def _uint(value, minimum, maximum, name):
@@ -63,6 +63,10 @@ class Client:
     def get_gnss_init(self) -> GnssInit:
         return GnssInit(**_native.query(self._lib, "get", self._handle, 4, 0))
 
+    def get_gnss_version(self) -> GnssVersion:
+        """Cached receiver identity (firmware 0.2.5+); no UART/configuration writes."""
+        return GnssVersion(**_native.query(self._lib, "get", self._handle, 7, 0))
+
     def configure_cors(self, config: CorsConfig, *, allow_gga: bool = False) -> PublicCorsConfig:
         if allow_gga is not True:
             raise Error(ErrorCode.INVALID_ARGUMENT, "Explicit allow_gga=True is required")
@@ -76,6 +80,23 @@ class Client:
 
     def disable_cors(self) -> PublicCorsConfig:
         return PublicCorsConfig(**_native.query(self._lib, "disable", self._handle))
+
+    def get_positioning_status(self) -> PositioningStatus:
+        return PositioningStatus(**_native.query(self._lib, "get", self._handle, 5, 0))
+
+    def get_communication_status(self) -> CommunicationStatus:
+        """Read automatic USB/PA2 selection; no public single-wire transport."""
+        return CommunicationStatus(**_native.query(self._lib, "get", self._handle, 6, 0))
+
+    def start_positioning(self, *, allow_gga: bool = False, timeout_ms: int = 5000) -> PositioningStatus:
+        if type(allow_gga) is not bool:
+            raise Error(ErrorCode.INVALID_ARGUMENT, "allow_gga must be a bool")
+        return PositioningStatus(**_native.query(self._lib, "positioning", self._handle, 1,
+            int(allow_gga), _uint(timeout_ms, 1, 60000, "timeout_ms")))
+
+    def stop_positioning(self, *, timeout_ms: int = 5000) -> PositioningStatus:
+        return PositioningStatus(**_native.query(self._lib, "positioning", self._handle, 0,
+            0, _uint(timeout_ms, 1, 60000, "timeout_ms")))
 
     def read_events(self, timeout_ms: int = 1000) -> List[Event]:
         return [Event._decode(e) for e in _native.query(

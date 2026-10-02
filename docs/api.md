@@ -1,8 +1,7 @@
 # SDK API 与数据定义
 
 两种语言的方法名称相同，C++命名空间 `rtk_module`，Python模块 `rtk_module`。
-公开C++声明为 `include/rtk_module/sdk.hpp`；Python类型为 `python/src/rtk_module/types.py`。
-下表描述运行时数据接口；固件更新另见 [C++ 升级 API](firmware-update.md)，Python 尚未导出升级接口。
+公开C++声明为 `sdk/cpp/include/rtk_module/sdk.hpp`；Python类型为 `sdk/python/src/rtk_module/types.py`。
 
 ## Client
 
@@ -14,21 +13,68 @@
 |`get_status()`|`Status`|`Status`|即时状态快照|
 |`get_cors_config()`|`PublicCorsConfig`|同名类型|无密码的当前配置|
 |`get_gnss_init()`|`GnssInit`|同名类型|等待数据流内的下一份初始化快照，最多2.5秒|
+|`get_gnss_version()`|`GnssVersion`|同名类型|只读接收机型号与固件版本缓存；SDK 0.2.3+、Device 应用 0.2.5+|
 |`configure_cors(config, allow_gga)`|`PublicCorsConfig`|同名类型|能力检查→generation+1→一次写入→公开配置读回验证|
 |`disable_cors()`|`PublicCorsConfig`|同名类型|下发禁用清空配置，generation+1|
-|`read_events(timeout_ms=1000)`|`vector<Event>`|`list[Event]`|处理一个64BUSB包；可能产生0到多个事件|
+|`get_positioning_status()`|`PositioningStatus`|同名类型|GNSS/RTK 芯片控制确认状态、差分门控和STM32运行时间|
+|`get_communication_status()`|`CommunicationStatus`|同名类型|读取自动选择的USB/PA2模式及RMC计数；不切换模式、不公开单线协议|
+|`stop_positioning(timeout_ms=5000)`|`PositioningStatus`|同名类型|真正停RTK解算，保留GNSS授时和RAM账号|
+|`start_positioning(allow_gga=false, timeout_ms=5000)`|`PositioningStatus`|同名类型|启用GNSS/RTK 芯片 RTK，确认后恢复已配置CORS|
+|`read_events(timeout_ms=1000)`|`vector<Event>`|`list[Event]`|读取已接收的一批USB包；可能产生0到多个事件|
 |`close()`|`void`|`None`|释放USB；不会停用模块自主CORS|
 
 组件：C++ `Component::application/bootloader`；Python `Component.APPLICATION/BOOTLOADER`。
 SDK不自动配置USB、不detach其他驱动、不自动重连，避免改变正在运行的设备。
-`bus/address`必须一起给或都0；serial必须24个大写十六进制字符。0值表示不使用地址过滤。
+`serial` 必须是 24 个大写十六进制字符。`bus=0,address=0` 表示仅按序列号选择；
+指定地址时，`bus` 范围为 0–255、`address` 为 1–127，按两者精确匹配。
+macOS 枚举出的 `bus=0` 是有效总线，不能将它单独当作通配符；
+`bus>0,address=0` 仍是无效参数。DFU 升级始终要求精确枚举地址，不允许 `0/0`。
 不支持一个对象多线程并发；接口独占由libusb/OS实现，Windows尚未验收，不承诺跨平台相同的进程仲裁。
 `get_gnss_init()`不是0x54控制传输：当前固件只在Bulk流发送PGI1。
-SDK会保留等待期间读到的全部其他事件，后续 `read_events()` 按序返回。
+SDK会保留等待期间读到的其他事件，后续 `read_events()` 按序返回。
+Client 打开期间，内部 USB 接收线程持续排队只读传输；`read_events()` 的等待超时不会取消设备端点传输。
+主机接收队列上限为 1 MiB；应用长时间不读取造成队列溢出时，会丢弃最早的完整 USB 块，并报告
+`gap` / `host_buffer_overflow`，重置解析器而不拼接不连续数据。请持续调用 `read_events()`。
+关闭 Client 会取消并回收电脑端的传输，不重置设备、不改通信模式，也不发送接收机配置。
+同一个 Client 的公开方法仍需由应用串行调用；没有新增应用层后台回调接口。
 反复查询而不读取事件会触发4096事件缓存上限并报BUSY；持续监控应直接使用 `gnss_init` 事件。
 超时未收到PGI1报UNSUPPORTED，缓存事件仍可读取，不会悄悄丢弃或要求重刷固件。
 
 ## 数据类型
+
+### GNSS / RTK 接收机版本
+
+`get_gnss_version()` 返回初始化期间通过 CRC 校验的接收机版本缓存。
+`model` 对外统一为 `GNSS/RTK`，不暴露具体芯片型号；`firmware` 保留实际固件版本字符串，
+不同于 Device 应用的 `get_version()`。内部型号识别、兼容性校验及原始报文不受影响。
+`valid=false` 表示尚未取得合法 VERSION，两个字符串为空。
+`received_uptime_ms` 为取得版本时的 Device 运行时间；`receiver_age_ms` 是最近有效
+GGA/RMC 或 VERSION 距今的毫秒数，未取得版本时为 null；32 位运行时间按模回绕。
+`receiver_fresh` 表示有效回复不超过 3 秒，并非周期重读版本字符串。
+接收机掉线期间缓存可能暂时保留且标记不新鲜，重新初始化会清空缓存。
+查询只读 USB 缓存，不额外发送 VERSION、不更改 GNSS/RTK 芯片/CORS 配置，不中断数据流。
+旧固件返回 `UNSUPPORTED`，不可当作空版本或查询成功。
+
+```cpp
+auto receiver = client.get_gnss_version();
+if (receiver.valid) std::cout << receiver.model << " " << receiver.firmware;
+```
+
+```python
+receiver = client.get_gnss_version()
+if receiver.valid:
+    print(receiver.model, receiver.firmware, receiver.receiver_fresh)
+```
+
+新增独立类型/方法，不改变 `Version`、`GnssInit`、`Event` 的布局或已有流格式。
+使用新接口时必须同时更新 SDK 头文件/Python 包和共享库。
+
+### PositionAccuracy（新增，SDK 0.2.2+）
+
+`parse_position_accuracy(sentence)` 从原始 NMEA 事件解析接收机 GST 1σ 精度估计。
+不改变旧 `Position`/`Event` 布局，不推算 FIX 成功概率。需要按 UTC/talker 与 GGA 配对；
+缺少精度时返回空值而不是零。字段、初始化要求和 C++/Python 示例见
+[GNSS/RTK 精度估计](position-accuracy.md)。
 
 ### Status
 
@@ -47,7 +93,36 @@ SDK会保留等待期间读到的全部其他事件，后续 `read_events()` 按
 计数均为u32，重启归零并允许回绕。`gnss_queued_bytes`是**累计成功入发送队列的字节数**，
 不是当前队列长度；`gnss_sent_bytes`是累计写入UART数据寄存器的字节数，不是接收机确认。
 `rtcm_frames`增加不保证GNSS成功接收，应同时检查发送丢弃和错误计数。
-STM32未连接Sensor Board时，`gnss_upstream_drops`可以增加，不代表USB或4G链路错误。
+单线模式下未连接Sensor Board时，`gnss_upstream_drops`可以增加，不代表USB或4G链路错误。
+应用0.2.3+的USB模式不填充该单线队列；PA2 RMC丢弃单独计入 `rmc_dropped`。
+
+### CommunicationStatus
+
+详见[自动通信模式](communication-modes.md)。`active` / `target`：0 SINGLE_WIRE、1 USB。
+此外包括 `pa2_baud`、`nominal_rmc_hz`、`switches`、`rmc_queued`、`rmc_dropped`、
+可空 `usb_sof_age_ms`。**单线模式协议暂不对外提供**，查询不会发送 PA2 命令。
+
+### 运行时间和流量
+
+`uptime_ms` 是STM32本次上电/复位后的运行时间，与卫星UTC无关，不是GNSS/RTK 芯片自身上电时间。
+C++ `status.uptime_seconds()` / Python `status.uptime_seconds` 返回秒（含小数）。
+当前线上字段为u32毫秒，约49.71天回绕一次；长时间监控须连续采样展开回绕并识别重启，
+不能把回绕当作断电或把累计值当作Unix时间。
+`network_bytes` 是从CORS TCP连接读到的累计字节，含HTTP/ICY响应头，不含蜂窝/TCP协议开销；
+不是4G运营商计费流量。`rtcm_frames` 为CRC有效的完整RTCM3帧数，计数同样在STM32重启后清零。
+
+### PositioningStatus
+
+新增独立查询，不修改原 `Status` / `Position` / PUS1 记录布局。
+`state`：0 UNKNOWN、1 STARTING、2 RUNNING、3 STOPPING、4 STOPPED、5 ERROR；
+C++ `PositioningState::running` 等枚举，Python `PositioningState.RUNNING` 等枚举与整数可比较。
+`error`：0无、1应答超时、2GNSS/RTK 芯片拒绝、3接收机断连/失去确认、4启动期间CORS配置被改变。
+其余字段：`corrections_allowed`、`gnss_ready`、`requested_enabled`、`managed`、
+`cors_configured_enabled`、独立控制 `generation`、`cors_generation`、`uptime_ms`；
+也提供与Status相同的秒单位访问方法。
+`RUNNING`表示命令已确认、允许RTK运算，不承诺FLOAT/FIX；`STOPPED`表示GNSS/RTK 芯片已确认停RTK，
+不表示关闭GNSS单点定位或授时。首次显式操作前为UNKNOWN，不从GGA质量猜测引擎状态。
+先查询能力，再调用启停接口并等待执行结果。执行超时后先回读状态，不盲目重发。
 
 `sim`：0无卡、1有卡、2未知；`pin`：0未知、1就绪、2需要PIN/PUK。
 `registration`：0未注册、1本地、2搜索、3拒绝、4未知、5漫游。
@@ -73,7 +148,7 @@ STREAM包含等待HTTP应答，不等于鉴权已经成功。
 |12/13/14|RTCM CRC/GNSS发送队列满/UART错误|
 |15/16/17|GGA过期/差分过期/AT分帧错误|
 
-LED编号和优先级见 [运行固件](../runtime.md#pc13-灯态)。SDK不把正常差分灯态解释成FIX。
+LED编号用于诊断。SDK不把正常差分灯态解释成FIX。
 
 ### Position
 
@@ -113,6 +188,7 @@ GSA/GSV的逐颗卫星、RMC日期速度等目前通过 `nmea` 原句和 `gnss_r
 |`gnss_raw` / `rtcm_raw`|`raw`字节片段，C++ `Bytes` / Python `bytes`|
 |`nmea`|`sentence`原句（不带CRLF）、`checksum_valid`|
 |`position`|可选 `position: Position`|
+|`rtk_position`|独立 ADRNAV 的 `position`、原句 `sentence` 与 CRC 校验；使用 `parse_rtk_navigation()` 获取 UTC、原始解状态、解龄和各轴 1σ|
 |`status`|可选 `status: Status`|
 |`cors_config`|可选 `cors_config: PublicCorsConfig`|
 |`usb_stats`|可选 `usb_stats: UsbStats`|
@@ -141,7 +217,7 @@ C++ `to_json()`可序列化返回类型，原始字节采用 `raw_hex`；Python�
 |5|protocol / PROTOCOL|长度、CRC、schema、分片或身份异常|
 |6|unsupported / UNSUPPORTED|当前固件/模式不支持该能力|
 |7|closed / CLOSED|对象已关闭|
-|8|uncertain / UNCERTAIN|CORS写入结果不确定，不能盲重试|
+|8|uncertain / UNCERTAIN|CORS或RTK控制结果不确定，不能盲重试；先查询实际状态|
 
 Python库未安装/架构错误还可能抛 `ImportError` / `OSError`，不是设备状态。
 SDK不会自动处理固件错误，例如4G断网由STM32状态机重连；主机只读取并上报。
@@ -151,4 +227,8 @@ SDK不会自动处理固件错误，例如4G断网由STM32状态机重连；主�
 方法、字段、解析结果和设备行为一致。语言差异：C++用`std::optional`/RAII/`std::vector`，
 Python用`None`/dataclass/`with`/list；Python `allow_gga`是关键字参数。
 Python依赖原生库，不是纯Python USB驱动；内部ctypes C ABI为私有实现，不承诺作为公共C SDK。
-当前没有asyncio/后台采集回调或结构化逐颗卫星表。USB固件升级提供 C++ API（含同步进度/取消回调），Python 层尚未导出，见 [固件更新](firmware-update.md)。
+当前没有asyncio/后台采集回调或结构化逐颗卫星表。固件更新已提供 C++ API：
+`list_dfu_devices()`、`validate_firmware()`、`update_firmware()`；Python 尚未导出。
+升级需专用 DFU Bootloader、可信 PRGF `.dfu.bin`、精确 UID/bus/address 和用户明确确认，
+不自动 reset、detach、重试或擦写 Bootloader。100% 字节不代表提交完成，检查 UpdateResult.code==0。
+完整升级说明见[二进制 SDK 文档](https://github.com/DIBULI/RTK-module-SDK/blob/master/docs/firmware-update.md)。

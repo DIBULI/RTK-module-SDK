@@ -3,7 +3,7 @@
 Python 3.9+。依赖同版本 C++ SDK 的 `librtk_module` 动态库和系统 libusb；
 不是 CLI 的 subprocess 包装，也不需要 PyUSB。
 
-先按仓库 [SDK 文档](../README.md) 选择预编译原生库，再安装本目录：
+使用发行包内对应平台的动态库，再安装本目录：
 
 ```sh
 python3 -m pip install .

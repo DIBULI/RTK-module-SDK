@@ -25,6 +25,50 @@ class Component(IntEnum):
     APPLICATION = 2
 
 
+class CommunicationMode(IntEnum):
+    SINGLE_WIRE = 0
+    USB = 1
+
+
+@dataclass(frozen=True)
+class CommunicationStatus:
+    active: int
+    target: int
+    pa2_baud: int
+    nominal_rmc_hz: int
+    switches: int
+    rmc_queued: int
+    rmc_dropped: int
+    usb_sof_age_ms: Optional[int]
+
+
+class PositioningState(IntEnum):
+    UNKNOWN = 0
+    STARTING = 1
+    RUNNING = 2
+    STOPPING = 3
+    STOPPED = 4
+    ERROR = 5
+
+
+@dataclass(frozen=True)
+class PositioningStatus:
+    state: int
+    error: int
+    corrections_allowed: bool
+    gnss_ready: bool
+    requested_enabled: bool
+    managed: bool
+    cors_configured_enabled: bool
+    generation: int
+    cors_generation: int
+    uptime_ms: int
+
+    @property
+    def uptime_seconds(self) -> float:
+        return self.uptime_ms / 1000.0
+
+
 @dataclass(frozen=True)
 class DeviceInfo:
     serial: str
@@ -39,6 +83,16 @@ class Version:
     minor: int
     patch: int
     diagnostic: bool
+
+
+@dataclass(frozen=True)
+class GnssVersion:
+    valid: bool
+    receiver_fresh: bool
+    received_uptime_ms: int
+    receiver_age_ms: Optional[int]
+    model: str
+    firmware: str
 
 
 @dataclass(frozen=True)
@@ -81,6 +135,11 @@ class Status:
     reconnects: int
     config_applied: int
     gnss_sent_bytes: int
+
+    @property
+    def uptime_seconds(self) -> float:
+        """STM32 uptime, not UTC; the uint32 millisecond counter wraps at ~49.7 days."""
+        return self.uptime_ms / 1000.0
 
 
 @dataclass(frozen=True)

@@ -26,19 +26,25 @@ def library():
     signatures = {
         "abi_version": (C.c_int, []), "last_error": (C.c_char_p, []),
         "list": (C.c_int, [out]),
+        "parse_position_accuracy": (C.c_int, [C.c_char_p, out]),
+        "parse_rtk_navigation": (C.c_int, [C.c_char_p, out]),
         "open": (C.c_int, [C.c_char_p, C.c_uint, C.c_uint, C.POINTER(ptr)]),
         "destroy": (None, [ptr]),
         "get": (C.c_int, [ptr, C.c_uint, C.c_uint, out]),
         "read": (C.c_int, [ptr, C.c_uint, out]),
         "configure": (C.c_int, [ptr, C.c_char_p, C.c_uint, C.c_char_p, C.c_char_p, C.c_char_p, C.c_int, out]),
         "disable": (C.c_int, [ptr, out]),
+        "positioning": (C.c_int, [ptr, C.c_int, C.c_int, C.c_uint, out]),
         "decoder_open": (C.c_int, [C.POINTER(ptr)]),
         "decoder_destroy": (None, [ptr]),
         "decoder_reset": (C.c_int, [ptr]),
         "decoder_feed": (C.c_int, [ptr, C.c_void_p, C.c_uint, out]),
     }
     for name, (result, args) in signatures.items():
-        fn = getattr(lib, "rtk_module_" + name)
+        try:
+            fn = getattr(lib, "rtk_module_" + name)
+        except AttributeError:
+            raise ImportError("Native library is older than this Python SDK; install matching SDK artifacts") from None
         fn.restype, fn.argtypes = result, args
     if lib.rtk_module_abi_version() != 1:
         raise ImportError("Incompatible RTK-module native binding ABI; install matching SDK versions")

@@ -1,9 +1,14 @@
-# SDK 文档
+# SDK documentation
 
-- [发行版安装与动态库布局](../README.md)
-- [C++](cpp.md)
-- [Python](python.md)
-- [运行时 API / 状态字段](api.md)
-- [应用固件升级](firmware-update.md)
+Use matching SDK 0.2.5 headers, libraries and Python bindings.
 
-此仓库不构建 SDK；实现源码和 GitHub Actions 构建在 RTK-module 仓库。
+- [Installation and platforms](../README.md)
+- [C++ integration](cpp.md)
+- [Python integration](python.md)
+- [API and data semantics](api.md)
+- [Receiver accuracy](position-accuracy.md)
+- [Communication modes](communication-modes.md)
+- [Application upgrade](firmware-update.md)
+
+This snapshot improves USB burst reception and macOS device selection without
+changing the 0.2.5 API or requiring a device firmware update.
