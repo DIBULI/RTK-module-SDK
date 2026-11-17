@@ -14,6 +14,7 @@
 |`get_cors_config()`|`PublicCorsConfig`|同名类型|无密码的当前配置|
 |`get_gnss_init()`|`GnssInit`|同名类型|等待数据流内的下一份初始化快照，最多2.5秒|
 |`get_gnss_version()`|`GnssVersion`|同名类型|只读接收机型号与固件版本缓存；SDK 0.2.3+、Device 应用 0.2.5+|
+|`get_gnss_capabilities()`|`GnssCapabilities`|同名类型|接收机身份有效性、新鲜度和双天线定向能力，不代表定向解有效|
 |`configure_cors(config, allow_gga)`|`PublicCorsConfig`|同名类型|能力检查→generation+1→一次写入→公开配置读回验证|
 |`disable_cors()`|`PublicCorsConfig`|同名类型|下发禁用清空配置，generation+1|
 |`get_positioning_status()`|`PositioningStatus`|同名类型|GNSS/RTK 芯片控制确认状态、差分门控和STM32运行时间|
@@ -45,8 +46,9 @@ Client 打开期间，内部 USB 接收线程持续排队只读传输；`read_ev
 ### GNSS / RTK 接收机版本
 
 `get_gnss_version()` 返回初始化期间通过 CRC 校验的接收机版本缓存。
-`model` 对外统一为 `GNSS/RTK`，不暴露具体芯片型号；`firmware` 保留实际固件版本字符串，
-不同于 Device 应用的 `get_version()`。内部型号识别、兼容性校验及原始报文不受影响。
+SDK 0.2.7 起，`model` 返回经校验的实际接收机型号，例如 `UM980` 或 `UM982`；
+无有效身份时为空，不按有无定向报文猜测型号。`firmware` 为接收机实际固件版本，
+不同于 Device 应用的 `get_version()`。
 `valid=false` 表示尚未取得合法 VERSION，两个字符串为空。
 `received_uptime_ms` 为取得版本时的 Device 运行时间；`receiver_age_ms` 是最近有效
 GGA/RMC 或 VERSION 距今的毫秒数，未取得版本时为 null；32 位运行时间按模回绕。
@@ -68,6 +70,12 @@ if receiver.valid:
 
 新增独立类型/方法，不改变 `Version`、`GnssInit`、`Event` 的布局或已有流格式。
 使用新接口时必须同时更新 SDK 头文件/Python 包和共享库。
+
+### 双天线定向
+
+`heading` 事件保留原始 `sentence` 与 `checksum_valid`；使用
+`parse_heading(event.sentence)` 获取 `Heading`。无有效解不提供角度；
+断流、超时或 `gap` 后须清除应用缓存。详见[定向接口](heading.md)。
 
 ### PositionAccuracy（新增，SDK 0.2.2+）
 

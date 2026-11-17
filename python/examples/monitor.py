@@ -1,7 +1,7 @@
 """Read-only monitor. Location is printed to your terminal, never uploaded by SDK."""
 import argparse
 import time
-from rtk_module import Client
+from rtk_module import Client, CommunicationMode
 
 parser = argparse.ArgumentParser()
 parser.add_argument("serial", nargs="?")
@@ -19,6 +19,11 @@ else:
             print(client.get_gnss_init())
             deadline = time.monotonic() + args.seconds
             while time.monotonic() < deadline:
+                mode = client.get_communication_status()
+                if mode.active != CommunicationMode.USB or mode.target != mode.active:
+                    print(client.get_status())
+                    time.sleep(0.25)
+                    continue  # Never silently interrupt a connected single-wire master.
                 for event in client.read_events(250):
                     if event.type == "position":
                         print(event.position)

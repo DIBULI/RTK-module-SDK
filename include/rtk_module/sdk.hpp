@@ -68,10 +68,25 @@ struct GnssVersion {
     bool valid=false, receiver_fresh=false;
     std::uint32_t received_uptime_ms=0;
     std::optional<std::uint32_t> receiver_age_ms;
-    // Public model is "GNSS/RTK" when valid, otherwise empty. Firmware is the
-    // receiver-reported version; physical model matching remains internal.
+    // Receiver-reported identity (e.g. UM980 / UM982), empty when invalid.
+    // Never infer a model from missing heading data or an unsupported query.
     std::string model, firmware;
 };
+// Receiver hardware capability, independent of configuration and solution validity.
+struct GnssCapabilities {
+    bool identity_valid=false, receiver_fresh=false, dual_antenna_heading=false;
+};
+struct Heading {
+    std::string solution_status, position_type, time_reference, time_status;
+    unsigned gps_week=0, tow_ms=0, leap_seconds=0, output_delay_ms=0;
+    unsigned tracked_satellites=0, used_satellites=0;
+    std::optional<std::int64_t> utc_unix_ms;
+    std::optional<double> heading_deg, pitch_deg, baseline_m, heading_sigma_deg, pitch_sigma_deg;
+    bool valid=false, fixed=false;
+};
+// CRC32-checked UNIHEADINGA. Angles are ANT1 -> ANT2, true north clockwise.
+// Invalid solutions carry status/time but no usable angles. Check live event age/gaps.
+std::optional<Heading> parse_heading(const std::string& sentence);
 struct GnssInit {
     unsigned state=0, error=0;
     std::uint32_t commands=0, failures=0, gga_count=0, rmc_count=0;
@@ -130,7 +145,7 @@ struct RtkNavigation {
 // UTC conversion uses the report's GPS time and leap seconds, never a fixed 18.
 std::optional<RtkNavigation> parse_rtk_navigation(const std::string& sentence);
 // Types: gnss_raw, rtcm_raw, nmea, position, status, cors_config,
-// usb_stats, gnss_init, version, gap, rtk_position. raw is a fragment, NOT a complete RTCM frame.
+// usb_stats, gnss_init, version, gap, rtk_position, heading. raw is a fragment, NOT a complete RTCM frame.
 // rtk_position has position + original ADRNAVA in sentence; use parse_rtk_navigation
 // for native covariance/time/status. Original GGA position events remain unchanged.
 struct Event {
@@ -176,12 +191,13 @@ public:
     Version get_version(Component component=Component::application);
     Status get_status();
     PublicCorsConfig get_cors_config();
-    // Wait up to 2.5 s for the next bulk PGI1 snapshot (not a control query).
-    // Consumed events are retained for read_events; drain before repeated calls.
+    // Control snapshot works in either communication mode on current firmware.
+    // Older firmware falls back to a bulk snapshot (up to 2.5 s).
     GnssInit get_gnss_init();
     // Cached CRC-validated receiver VERSION, NOT STM32's application version.
     // Firmware 0.2.5+; older firmware throws unsupported. No UART/config writes.
     GnssVersion get_gnss_version();
+    GnssCapabilities get_gnss_capabilities();
     // Configuration is RAM only. allow_gga must explicitly be true.
     // Returned public readback means accepted, NOT authenticated/FIX.
     PublicCorsConfig configure_cors(const CorsConfig&, bool allow_gga=false);
@@ -194,10 +210,16 @@ public:
     PositioningStatus get_positioning_status();
     PositioningStatus start_positioning(bool allow_gga=false, unsigned timeout_ms=5000);
     PositioningStatus stop_positioning(unsigned timeout_ms=5000);
-    // Automatic USB-enumeration/SOF selection, read-only (firmware 0.2.3+).
+    // Opening USB never selects a mode. Current firmware boots in single-wire.
     // PA2 single-wire transport/protocol is NOT a public SDK interface.
     CommunicationStatus get_communication_status();
+    // Explicit RAM-only selection, capability-checked and read back before success.
+    // USB reset/disconnect/suspend >=300 ms restores single-wire; close() does not.
+    // Switching to USB interrupts the PA2 single-wire session. Stop its master first.
+    // Does not start/stop positioning, reconfigure CORS, or update firmware.
+    CommunicationStatus set_communication_mode(CommunicationMode, unsigned timeout_ms=1000);
     // Empty vector on a no-data timeout or an incomplete metadata fragment.
+    // Bulk events require USB mode; single-wire returns busy, without switching it.
     // timeout_ms must be 1..60000. Errors/disconnects are exceptions, not timeouts.
     std::vector<Event> read_events(unsigned timeout_ms=1000);
 private:
@@ -205,6 +227,8 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 std::string to_json(const Version&);
+std::string to_json(const Heading&);
+std::string to_json(const GnssCapabilities&);
 std::string to_json(const GnssVersion&);
 std::string to_json(const Status&);
 std::string to_json(const PublicCorsConfig&);

@@ -1,19 +1,20 @@
 # RTK-module-SDK
 
-Binary distribution of SDK **0.2.5**: matching C++17 headers, shared libraries,
+Binary distribution of SDK **0.2.7**: matching C++17 headers, shared libraries,
 Python 3.9+ bindings, examples and documentation. No C++ implementation sources
 or static libraries are included. Use the complete matching snapshot identified
 by `SHA256SUMS`.
 
 ## Functionality
 
-- Device enumeration, application/receiver versions and diagnostics.
+- Device enumeration, actual UM980 / UM982 receiver identity, versions and diagnostics.
 - GNSS positions, independent RTK results, receiver accuracy estimates, raw
   GNSS/RTCM streams and device/4G/SIM/CORS status.
 - CORS configuration with explicit GGA permission and positioning start/stop.
 - Recorded USB stream decoding and supported application firmware update.
-- This snapshot fixes macOS bus-zero selection and burst USB reception without
-  changing the SDK 0.2.5 API or requiring a device firmware update.
+- UM982 dual-antenna heading, pitch, baseline and solution validity. Unknown
+  receiver identities are never inferred from absent heading output.
+- Preserves macOS bus-zero selection and burst USB reception fixes.
 
 Only USB is supported. Single-wire protocol is not publicly provided.
 Query capabilities; unsupported commands never pretend to succeed. Missing
@@ -48,7 +49,7 @@ interface. Only one client may read a device at a time.
 ## Documentation
 
 [C++](docs/cpp.md), [Python](docs/python.md), [API](docs/api.md),
-[accuracy estimates](docs/position-accuracy.md),
+[accuracy estimates](docs/position-accuracy.md), [dual-antenna heading](docs/heading.md),
 [communication modes](docs/communication-modes.md),
 [firmware upgrade](docs/firmware-update.md).
 

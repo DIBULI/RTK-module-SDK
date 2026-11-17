@@ -1,6 +1,7 @@
 #include <rtk_module/sdk.hpp>
 #include <chrono>
 #include <iostream>
+#include <thread>
 
 int main(int argc,char** argv) {
     try {
@@ -14,6 +15,12 @@ int main(int argc,char** argv) {
         std::cout<<rtk_module::to_json(client.get_gnss_init())<<'\n';
         auto end=std::chrono::steady_clock::now()+std::chrono::seconds(seconds);
         while(std::chrono::steady_clock::now()<end) {
+            const auto mode=client.get_communication_status();
+            if(mode.active!=rtk_module::CommunicationMode::usb||mode.target!=mode.active) {
+                std::cout<<rtk_module::to_json(client.get_status())<<'\n';
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                continue; // Read-only: never switch a connected single-wire master away.
+            }
             for(const auto& event:client.read_events(250))
                 if(event.type!="gnss_raw"&&event.type!="rtcm_raw"&&event.type!="nmea")
                     std::cout<<rtk_module::to_json(event)<<'\n';
