@@ -1,7 +1,7 @@
 # Binary provenance
 
 SDK version: 0.2.7. All four platform artifacts come from successful GitHub
-Actions build 44039388424. Source identity is in `SOURCE_COMMIT`; file identities
+Actions build 44040107878. Source identity is in `SOURCE_COMMIT`; file identities
 are in `SHA256SUMS`.
 
 - Linux x64: Ubuntu 20.04 container, GCC 9, GLIBC 2.31 distribution baseline.
