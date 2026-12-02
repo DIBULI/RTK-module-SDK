@@ -12,13 +12,14 @@
 |`get_version(component)`|`Version`|`Version`|默认application，可选bootloader；读取版本而非刷写|
 |`get_status()`|`Status`|`Status`|即时状态快照|
 |`get_cors_config()`|`PublicCorsConfig`|同名类型|无密码的当前配置|
-|`get_gnss_init()`|`GnssInit`|同名类型|等待数据流内的下一份初始化快照，最多2.5秒|
+|`get_gnss_init()`|`GnssInit`|同名类型|当前固件使用USB控制查询；旧固件回退至Bulk快照，最多2.5秒|
 |`get_gnss_version()`|`GnssVersion`|同名类型|只读接收机型号与固件版本缓存；SDK 0.2.3+、Device 应用 0.2.5+|
 |`get_gnss_capabilities()`|`GnssCapabilities`|同名类型|接收机身份有效性、新鲜度和双天线定向能力，不代表定向解有效|
 |`configure_cors(config, allow_gga)`|`PublicCorsConfig`|同名类型|能力检查→generation+1→一次写入→公开配置读回验证|
 |`disable_cors()`|`PublicCorsConfig`|同名类型|下发禁用清空配置，generation+1|
 |`get_positioning_status()`|`PositioningStatus`|同名类型|GNSS/RTK 芯片控制确认状态、差分门控和STM32运行时间|
-|`get_communication_status()`|`CommunicationStatus`|同名类型|读取自动选择的USB/PA2模式及RMC计数；不切换模式、不公开单线协议|
+|`get_communication_status()`|`CommunicationStatus`|同名类型|读取实际/目标模式及RMC计数；不切换模式、不公开单线协议|
+|`set_communication_mode(mode, timeout_ms=1000)`|`CommunicationStatus`|同名类型|显式选择单线或USB模式并回读确认；仅RAM生效，旧固件不支持时不写入|
 |`stop_positioning(timeout_ms=5000)`|`PositioningStatus`|同名类型|真正停RTK解算，保留GNSS授时和RAM账号|
 |`start_positioning(allow_gga=false, timeout_ms=5000)`|`PositioningStatus`|同名类型|启用GNSS/RTK 芯片 RTK，确认后恢复已配置CORS|
 |`read_events(timeout_ms=1000)`|`vector<Event>`|`list[Event]`|读取已接收的一批USB包；可能产生0到多个事件|
@@ -31,15 +32,17 @@ SDK不自动配置USB、不detach其他驱动、不自动重连，避免改变�
 macOS 枚举出的 `bus=0` 是有效总线，不能将它单独当作通配符；
 `bus>0,address=0` 仍是无效参数。DFU 升级始终要求精确枚举地址，不允许 `0/0`。
 不支持一个对象多线程并发；接口独占由libusb/OS实现，Windows尚未验收，不承诺跨平台相同的进程仲裁。
-`get_gnss_init()`不是0x54控制传输：当前固件只在Bulk流发送PGI1。
-SDK会保留等待期间读到的其他事件，后续 `read_events()` 按序返回。
+`get_gnss_init()`在当前固件使用0x54控制查询，无须切换USB数据模式。
+只有旧固件不支持时才等待Bulk快照；等待期间读到的其他事件会保留。
+`read_events()`需要明确选择USB数据模式；单线模式返回 `BUSY`，不会自行切换。
+模式切换是数据连续性的边界，应丢弃未完成的报文，避免跨模式拼接。
 Client 打开期间，内部 USB 接收线程持续排队只读传输；`read_events()` 的等待超时不会取消设备端点传输。
 主机接收队列上限为 1 MiB；应用长时间不读取造成队列溢出时，会丢弃最早的完整 USB 块，并报告
 `gap` / `host_buffer_overflow`，重置解析器而不拼接不连续数据。请持续调用 `read_events()`。
 关闭 Client 会取消并回收电脑端的传输，不重置设备、不改通信模式，也不发送接收机配置。
 同一个 Client 的公开方法仍需由应用串行调用；没有新增应用层后台回调接口。
-反复查询而不读取事件会触发4096事件缓存上限并报BUSY；持续监控应直接使用 `gnss_init` 事件。
-超时未收到PGI1报UNSUPPORTED，缓存事件仍可读取，不会悄悄丢弃或要求重刷固件。
+仅旧固件的Bulk查询回退占用4096事件缓存；此路径超时未收到PGI1报UNSUPPORTED。
+缓存事件仍可读取，不会悄悄丢弃或要求重刷固件。
 
 ## 数据类型
 
@@ -106,9 +109,12 @@ if receiver.valid:
 
 ### CommunicationStatus
 
-详见[自动通信模式](communication-modes.md)。`active` / `target`：0 SINGLE_WIRE、1 USB。
+详见[通信模式](communication-modes.md)。`active` / `target`：0 SINGLE_WIRE、1 USB。
 此外包括 `pa2_baud`、`nominal_rmc_hz`、`switches`、`rmc_queued`、`rmc_dropped`、
 可空 `usb_sof_age_ms`。**单线模式协议暂不对外提供**，查询不会发送 PA2 命令。
+SDK 0.2.8 支持 USB active 模式的 `pa2_baud=9600`（应用1.0.4+），并兼容旧应用的
+`1000000`；单线 active 模式仍要求 `1000000`。该值是 DATA/PA2 UART 速率，不是
+USB 速率；切换过程中按 active 而非 target 判断。未知速率和畸形状态仍报协议错误。
 
 ### 运行时间和流量
 

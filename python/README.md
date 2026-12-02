@@ -2,6 +2,8 @@
 
 Python 3.9+。依赖同版本 C++ SDK 的 `librtk_module` 动态库和系统 libusb；
 不是 CLI 的 subprocess 包装，也不需要 PyUSB。
+SDK 0.2.8 支持应用 1.0.4 的 USB 模式 PA2 9600 baud 状态，并兼容旧 1 Mbps 固件。
+升级时同时替换本包的 Python 文件和原生动态库；只更新 Python 文件不能修复旧库的校验限制。
 
 使用发行包内对应平台的动态库，再安装本目录：
 

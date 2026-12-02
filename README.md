@@ -1,6 +1,6 @@
 # RTK-module-SDK
 
-Binary distribution of SDK **0.2.7**: matching C++17 headers, shared libraries,
+Binary distribution of SDK **0.2.8**: matching C++17 headers, shared libraries,
 Python 3.9+ bindings, examples and documentation. No C++ implementation sources
 or static libraries are included. Use the complete matching snapshot identified
 by `SHA256SUMS`.
@@ -15,6 +15,9 @@ by `SHA256SUMS`.
 - UM982 dual-antenna heading, pitch, baseline and solution validity. Unknown
   receiver identities are never inferred from absent heading output.
 - Preserves macOS bus-zero selection and burst USB reception fixes.
+- Communication-mode queries and switching accept the 9600 baud DATA/PA2
+  output of application 1.0.4, while retaining older 1 Mbps firmware support.
+  This UART rate is separate from USB connection speed.
 
 Only USB is supported. Single-wire protocol is not publicly provided.
 Query capabilities; unsupported commands never pretend to succeed. Missing
@@ -31,7 +34,7 @@ positions are not a fresh FIX and raw fragments must not be joined across gaps.
 Windows .lib files are DLL import libraries. Matching libusb and licenses are
 included. See [build information](BUILDINFO.md).
 
-Linux ARM64 package: [RTK-module-SDK-0.2.7-linux-arm64.zip](https://github.com/DIBULI/RTK-module-SDK/releases/download/v0.2.7/RTK-module-SDK-0.2.7-linux-arm64.zip).
+Linux ARM64 package: [RTK-module-SDK-0.2.8-linux-arm64.zip](https://github.com/DIBULI/RTK-module-SDK/releases/download/v0.2.8/RTK-module-SDK-0.2.8-linux-arm64.zip).
 It contains matching headers, C++/Python bindings, documentation, the SDK shared
 library and libusb. Use a 64-bit Linux userland; 32-bit ARM and musl are not supplied.
 

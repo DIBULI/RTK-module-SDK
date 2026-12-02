@@ -1,23 +1,22 @@
 # Binary provenance
 
-SDK version: 0.2.7. The original four runtimes come from GitHub Actions build
-44040107878. Linux ARM64 was built from the same implementation commit by
-build 46857256695. Source identity is in `SOURCE_COMMIT`; file identities are
-in `SHA256SUMS`. The public SDK version and ABI are unchanged.
+SDK version: 0.2.8. All five runtimes use the same implementation commit recorded
+in `SOURCE_COMMIT`; file hashes are in `SHA256SUMS`. ABI remains 1.
 
-- Linux x64: Ubuntu 20.04 container, GCC 9, GLIBC 2.31 distribution baseline.
-- Linux ARM64: native AArch64 runner, Ubuntu 20.04 container, GCC 9 and
-  GLIBC 2.31 distribution baseline; bundled libusb and `$ORIGIN` runtime path.
-- Windows x64: MSVC 2022 and matching libusb 1.0.27.
-- macOS arm64/x86_64: deployment target 13.0 and matching libusb 1.0.27.
-- All 10 SDK test suites passed on each platform, including C++/Python heading,
-  actual receiver identity, USB reading and firmware update guards.
-- ARM64 packaged-library C++ and Python tests passed. The public distribution
-  workflow additionally checks CMake runtime selection and Python loading on
-  native ARM64 Ubuntu 20.04, 22.04 and 24.04.
-- Local read-only USB confirmed UM982 identity; current single-wire mode was
-  preserved. This release does not claim fresh hardware testing on every OS.
-  The ARM64 addition was tested offline, without a connected RTK Module.
+- Windows x64, Linux x64 and both macOS architectures:
+  https://github.com/DIBULI/RTK-module/actions/runs/46901394235
+- Linux ARM64:
+  https://github.com/DIBULI/RTK-module/actions/runs/46901420970
+- Linux x64/ARM64: Ubuntu 20.04 containers, GCC 9, GLIBC 2.31 baseline;
+  matching bundled libusb and `$ORIGIN` runtime path.
+- Windows x64: MSVC 2022, matching libusb 1.0.27.
+- macOS arm64/x86_64: deployment target 13.0, matching libusb 1.0.27.
+- All 10 SDK test suites passed on each platform. Communication tests include
+  current 9600 baud and legacy 1 Mbps firmware, pending mode transitions,
+  malformed/unknown rates and no repeated writes after uncertain outcomes.
+- Packaged ARM64 C++ and Python validation passed. Binary architecture,
+  matching headers and source identity were checked before assembly.
 
-No credentials, recordings or firmware payloads are included. ABI remains 1;
-use complete matching headers and runtime.
+This release is validated offline; no hardware update, device configuration or
+Viewer release was performed. No credentials, recordings, private C++
+implementation sources or firmware payloads are included.

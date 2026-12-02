@@ -49,7 +49,9 @@ jobs:
           export RTK_MODULE_LIBRARY="$PWD/runtime/linux-arm64/librtk_module.so.1"
           export PYTHONPATH="$PWD/python/src"
           python3 - <<'PY'
-          from rtk_module import Client, Decoder, _native
+          from pathlib import Path
+          from rtk_module import Client, Decoder, _native, __version__
+          assert __version__ == Path('SDK_VERSION').read_text().strip()
           assert _native.library().rtk_module_abi_version() == 1
           with Decoder() as decoder:
               decoder.reset()

@@ -8,7 +8,7 @@ from .types import (Component, CorsConfig, DeviceInfo, Error, ErrorCode, Event,
                     GnssInit, GnssVersion, Position, PositioningState, PositioningStatus,
                     PublicCorsConfig, Status, UsbStats, Version)
 
-__version__ = "0.2.7"
+__version__ = "0.2.8"
 __all__ = ["Client", "Decoder", "Component", "CorsConfig", "DeviceInfo", "Error",
            "ErrorCode", "Event", "GnssInit", "GnssVersion", "Position", "PublicCorsConfig", "Status",
            "UsbStats", "Version", "PositioningState", "PositioningStatus",

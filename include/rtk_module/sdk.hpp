@@ -96,6 +96,8 @@ enum class PositioningState : unsigned { unknown, starting, running, stopping, s
 enum class CommunicationMode : unsigned { single_wire=0, usb=1 };
 struct CommunicationStatus {
     CommunicationMode active=CommunicationMode::single_wire, target=CommunicationMode::single_wire;
+    // pa2_baud is the active DATA/PA2 UART rate, not USB speed. USB mode may
+    // report 9600 (application 1.0.4+) or 1000000 (older applications).
     std::uint32_t pa2_baud=0, nominal_rmc_hz=0, switches=0, rmc_queued=0, rmc_dropped=0;
     std::optional<std::uint32_t> usb_sof_age_ms;
 };

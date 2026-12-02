@@ -1,6 +1,6 @@
 # SDK documentation
 
-Use matching SDK 0.2.7 headers, libraries and Python bindings.
+Use matching SDK 0.2.8 headers, libraries and Python bindings.
 
 - [Installation and platforms](../README.md)
 - [C++ integration](cpp.md)
