@@ -16,6 +16,9 @@ target_link_libraries(my_rtk_app PRIVATE RTKModule::SDK)
 ```
 
 将 SDK 路径换成实际目录。本发行包使用已编译动态库，不需要构建实现源码。
+Linux 下会根据目标架构自动选择 `runtime/linux-x64` 或
+`runtime/linux-arm64`（`aarch64` / `arm64`）。交叉编译时由 CMake 工具链
+设置目标架构；动态库、应用和目标系统均须为同一架构。
 
 ## 枚举、查询和读取
 

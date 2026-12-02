@@ -11,4 +11,6 @@ export RTK_MODULE_LIBRARY=/absolute/path/to/RTK-module-SDK/runtime/linux-x64/lib
 ```
 
 macOS 使用 `.dylib`；两端必须使用同架构的原生库。
+Linux ARM64 将上述库路径改为 `runtime/linux-arm64/librtk_module.so.1`，
+使用 64 位 ARM Python，并保留库旁边配套的 `libusb-1.0.so.0`。
 完整接口、权限、示例和测试边界见 [Python 指南](../docs/python.md)。

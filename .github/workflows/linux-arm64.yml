@@ -1,0 +1,58 @@
+name: Linux ARM64 distribution
+on:
+  workflow_dispatch:
+  push:
+    paths: ['runtime/linux-arm64/**', 'cmake/**', 'include/**', 'python/**', 'examples/**', '.github/workflows/linux-arm64.yml']
+  pull_request:
+    paths: ['runtime/linux-arm64/**', 'cmake/**', 'include/**', 'python/**', 'examples/**', '.github/workflows/linux-arm64.yml']
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        ubuntu: ['20.04', '22.04', '24.04']
+    container: ubuntu:${{ matrix.ubuntu }}
+    timeout-minutes: 15
+    steps:
+      - name: Dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates git cmake g++ python3 libudev1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify distribution
+        run: |
+          test "$(uname -m)" = aarch64
+          sha256sum -c SHA256SUMS
+          ldd runtime/linux-arm64/librtk_module.so.1
+      - name: C++ CMake consumer
+        run: |
+          mkdir consumer
+          cat > consumer/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          project(rtk_arm64_consumer LANGUAGES CXX)
+          include(../cmake/RTKModuleSDK.cmake)
+          if(NOT RTK_MODULE_SDK_RUNTIME MATCHES "/linux-arm64$")
+            message(FATAL_ERROR "Incorrect runtime selection")
+          endif()
+          add_executable(monitor ../examples/cpp/monitor.cpp)
+          target_link_libraries(monitor PRIVATE RTKModule::SDK)
+          EOF
+          cmake -S consumer -B consumer-build
+          cmake --build consumer-build --parallel 2
+          consumer-build/monitor
+      - name: Python packaged library
+        run: |
+          export RTK_MODULE_LIBRARY="$PWD/runtime/linux-arm64/librtk_module.so.1"
+          export PYTHONPATH="$PWD/python/src"
+          python3 - <<'PY'
+          from rtk_module import Client, Decoder, _native
+          assert _native.library().rtk_module_abi_version() == 1
+          with Decoder() as decoder:
+              decoder.reset()
+          print(Client.list_devices())
+          print('PASS: packaged Python library and decoder')
+          PY

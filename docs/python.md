@@ -6,6 +6,15 @@ Python3.9+；使用本包同架构动态库并设置 `RTK_MODULE_LIBRARY`，再�
 为 `runtime/linux-x64/librtk_module.so.1` 的绝对路径；macOS/Windows 换成对应的
 dylib/DLL。平台和 USB 权限见[总览](../README.md)。
 
+Linux ARM64（AArch64）在发行包根目录设置：
+
+```sh
+export RTK_MODULE_LIBRARY="$PWD/runtime/linux-arm64/librtk_module.so.1"
+python3 -m pip install ./python
+```
+
+请保留同目录的 `libusb-1.0.so.0`，并使用 64 位 ARM Python。
+
 ## 读取实时GNSS/RTK和4G状态
 
 ```python

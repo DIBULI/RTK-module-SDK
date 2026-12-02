@@ -23,12 +23,17 @@ positions are not a fresh FIX and raw fragments must not be joined across gaps.
 | Runtime | Platform baseline |
 | --- | --- |
 | linux-x64 | Ubuntu 20.04 / GLIBC 2.31; compatible with 22.04/24.04 |
+| linux-arm64 | 64-bit AArch64, Ubuntu 20.04 / GLIBC 2.31; compatible with 22.04/24.04 |
 | windows-x64 | Windows 10+, MSVC 2022; WinUSB and VC++ runtime required |
 | macos-arm64 | Apple Silicon, macOS 13+ |
 | macos-x86_64 | Intel, macOS 13+ SDK library |
 
 Windows .lib files are DLL import libraries. Matching libusb and licenses are
 included. See [build information](BUILDINFO.md).
+
+Linux ARM64 package: [RTK-module-SDK-0.2.7-linux-arm64.zip](https://github.com/DIBULI/RTK-module-SDK/releases/download/v0.2.7/RTK-module-SDK-0.2.7-linux-arm64.zip).
+It contains matching headers, C++/Python bindings, documentation, the SDK shared
+library and libusb. Use a 64-bit Linux userland; 32-bit ARM and musl are not supplied.
 
 ## Linux USB permissions
 
